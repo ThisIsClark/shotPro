@@ -29,7 +29,74 @@ function fixture() {
   for (const name of ['closeAuthModal','resetUploadState','resumePendingAnalysis','startAnalysis']) vm.runInContext(extract(name), x);
   return x;
 }
+
+test('upload workspace shows honest credits in Google login mode', async () => {
+  const start = html.indexOf('id="oneUpload"');
+  const end = html.indexOf('id="emptyState"', start);
+  assert.match(html.slice(start, end), /id="analysisCreditsCard"/);
+  assert.equal((html.match(/id="freeTrialCount"/g) || []).length, 1);
+  assert.match(html, /<meta name="formrefine-auth-provider"/);
+
+  const x = fixture();
+  x.usesGoogleLogin = true;
+  x.memberBillingEnabled = false;
+  const translations = {
+    'welcome.unlimitedAnalyses': 'Unlimited',
+    'welcome.signInToAnalyze': 'Sign in to analyze',
+    'welcome.freeRemaining': 'Free Trials Left',
+    'welcome.analysisAccess': 'Analysis access',
+  };
+  x.t = key => translations[key];
+  const count = x.document.getElementById('freeTrialCount');
+  const label = x.document.getElementById('freeTrialLabel');
+  const card = x.document.getElementById('analysisCreditsCard');
+  label.dataset = {};
+  vm.runInContext(extract('fetchCredits'), x);
+  vm.runInContext(extract('openCreditsCard'), x);
+
+  await x.fetchCredits();
+  assert.equal(count.textContent, 'Sign in to analyze');
+  assert.equal(label.textContent, 'Analysis access');
+  assert.equal(card.disabled, false);
+  x.openCreditsCard();
+  assert.equal(x.opened, 1);
+
+  x.currentUser = { id: 'fixture-user' };
+  await x.fetchCredits();
+  assert.equal(count.textContent, 'Unlimited');
+  assert.equal(label.textContent, 'Free Trials Left');
+  assert.equal(card.disabled, true);
+  x.openCreditsCard();
+  assert.equal(x.payments, 0);
+});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('a signed-in member sees subscription and the server-reported trial count', async () => {
+  const x = fixture();
+  const get = x.document.getElementById;
+  x.usesGoogleLogin = true;
+  x.memberBillingEnabled = true;
+  x.currentUser = {id:'member'};
+  x.updateProStatusBar = () => {};
+  x.t = key => key === 'welcome.freeRemaining' ? 'Free Trials Left' : key;
+  get('freeTrialLabel').dataset = {};
+  get('freeTrialCount').closest = () => get('analysisCreditsCard');
+  x.fetch = async (url, options) => {
+    assert.equal(url, '/api/v1/payment/entitlement');
+    assert.equal(options.cache, 'no-store');
+    return {ok:true, json: async () => ({credits_remaining:2, is_unlimited:false})};
+  };
+  for (const name of ['fetchCredits', 'openCreditsCard', 'updateUserDropdownSubscription']) {
+    vm.runInContext(extract(name), x);
+  }
+  await x.fetchCredits();
+  assert.equal(x.creditsRemaining, 2);
+  assert.equal(get('freeTrialCount').textContent, 2);
+  assert.equal(get('freeTrialLabel').textContent, 'Free Trials Left');
+  assert.equal(get('dropdownSubscribeBtn').style.display, 'flex');
+  x.openCreditsCard();
+  assert.equal(x.payments, 1);
+});
+
 test('all executable scripts parse, including standalone feedback scripts',()=>{
   for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     if(!/application\/ld\+json/.test(match[1])) new vm.Script(match[2]);

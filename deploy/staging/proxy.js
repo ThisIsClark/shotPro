@@ -20,7 +20,15 @@ export default {
       ((url.pathname === "/admin" && ["GET", "HEAD"].includes(request.method)) ||
        url.pathname.startsWith("/api/v1/admin/"));
     const privatePath = adminPath || ["/api/v1/videos/", "/api/v1/export/", "/results/"].some(path => url.pathname.startsWith(path));
-    if (!publicRead && !privatePath) {
+    const billingMember = {
+      "/api/v1/payment/entitlement": "GET",
+      "/api/v1/payment/subscribe": "POST",
+      "/api/v1/payment/cancel-subscription": "POST",
+    };
+    const billingCallback = request.method === "POST" &&
+      ["/api/payment/webhook", "/api/v1/payment/webhook"].includes(url.pathname);
+    const billingPath = billingCallback || billingMember[url.pathname] === request.method;
+    if (!publicRead && !privatePath && !billingPath) {
       return new Response("Not found", { status: 404 });
     }
     if (!env.FASTAPI_ORIGIN) {
@@ -45,6 +53,9 @@ export default {
     for (const key of ["accept", "content-type", "cookie", "origin", "range"]) {
       if (publicRead && key === "cookie") continue;
       if (request.headers.has(key)) headers.set(key, request.headers.get(key));
+    }
+    if (billingCallback && request.headers.has("creem-signature")) {
+      headers.set("creem-signature", request.headers.get("creem-signature"));
     }
     const response = await fetch(upstream, {
       method: request.method, headers, body: request.body, redirect: "manual",

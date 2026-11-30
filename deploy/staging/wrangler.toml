@@ -13,6 +13,8 @@ routes = [
   { pattern = "staging.formrefine.ai/api/v1/templates/*", zone_name = "formrefine.ai" },
   { pattern = "staging.formrefine.ai/api/v1/videos/*", zone_name = "formrefine.ai" },
   { pattern = "staging.formrefine.ai/api/v1/export/*", zone_name = "formrefine.ai" },
+  { pattern = "staging.formrefine.ai/api/v1/payment/*", zone_name = "formrefine.ai" },
+  { pattern = "staging.formrefine.ai/api/payment/webhook", zone_name = "formrefine.ai" },
   { pattern = "staging.formrefine.ai/results/*", zone_name = "formrefine.ai" }
 ]
 

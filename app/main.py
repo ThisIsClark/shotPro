@@ -168,6 +168,7 @@ def staging_workspace_html(html):
 # Private reports use the same ownership checks for API exports and static media.
 from .api.routes import trial
 from .services.trial_service import trial_store
+from .services import engine_billing
 app.include_router(trial.router, prefix="/api/v1")
 
 @app.middleware("http")
@@ -243,7 +244,10 @@ async def protect_report_media(request: Request, call_next):
         return await call_next(request)
     if settings.engine_session_origin and not public_read:
         from .services.engine_identity import verify_engine_member
-        if not path.startswith(("/api/v1/videos/", "/results/", "/api/v1/export/")):
+        if settings.engine_creem_billing and path in engine_billing.WEBHOOK_PATHS and request.method == "POST":
+            return await call_next(request)
+        billing_member = settings.engine_creem_billing and engine_billing.MEMBER_PATHS.get(path) == request.method
+        if not billing_member and not path.startswith(("/api/v1/videos/", "/results/", "/api/v1/export/")):
             return JSONResponse({"detail": "Route not found."}, status_code=404)
         try:
             request.state.engine_member = await verify_engine_member(request)
@@ -317,8 +321,10 @@ async def serve_app():
     if html_path.exists():
         html = html_path.read_text(encoding="utf-8")
         # 将后端环境变量注入到前端，替换占位符
-        if settings.engine_session_origin:
-            html = html.replace('<body>', '<body data-engine-auth>')
+        uses_google_login = bool(settings.engine_session_origin)
+        html = html.replace('{{FORMREFINE_AUTH_PROVIDER}}', 'google' if uses_google_login else 'legacy')
+        html = html.replace('{{FORMREFINE_MEMBER_BILLING}}', 'enabled' if settings.engine_creem_billing else 'disabled')
+        if uses_google_login:
             html = html.replace('1 free analysis without signup &nbsp; · &nbsp; 3 more with a free account',
                                 'Sign in with Google to save your video and compare your practice sessions.')
             html = html.replace('Try one analysis without signing up. Videos up to 10 seconds; trial reports available for 24 hours.',

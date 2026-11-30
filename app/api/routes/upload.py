@@ -734,7 +734,8 @@ async def upload_video(
         raise HTTPException(400, "Cannot read this video. Please upload a valid video.")
     try:
         trial_store.reserve(task_id, visitor_id, user_id, file.filename or 'Video',
-                            trial_store.sign(request.client.host if request.client else 'unknown'))
+                            trial_store.sign(request.client.host if request.client else 'unknown'),
+                            meter_engine=engine_member)
     except HTTPException:
         video_path.unlink(missing_ok=True)
         if use_db:

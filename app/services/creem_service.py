@@ -3,9 +3,8 @@ Creem Payment Service
 Creem 支付服务：封装 Creem API 调用（创建 checkout、验证 webhook 签名）
 
 定价方案：
-- Early Adopter 月付：$4.99/月（无限次分析，锁定价格）
-- Early Adopter 年付：$39.99/年（无限次分析，锁定价格，约 $3.33/月）
-- Regular Price：$7.99/月（加评分体系、改善建议、进步曲线后对新用户生效）
+- Early Adopter 月付：$9.90/月（无限次分析）
+- Early Adopter 年付：$79.90/年（无限次分析，折合 $6.66/月）
 - Free：注册送 3 次免费分析
 """
 
@@ -17,9 +16,8 @@ from typing import Optional, Dict, Any, List
 from ..config import settings
 
 # 订阅价格（显示用）
-EARLY_ADOPTER_MONTHLY_PRICE = 4.99
-EARLY_ADOPTER_YEARLY_PRICE = 39.99
-REGULAR_MONTHLY_PRICE = 7.99
+EARLY_ADOPTER_MONTHLY_PRICE = 9.90
+EARLY_ADOPTER_YEARLY_PRICE = 79.90
 
 
 class CreemService:
@@ -34,7 +32,6 @@ class CreemService:
         self.product_id = settings.creem_product_id  # 旧的一次性购买产品
         self.monthly_product_id = settings.creem_monthly_product_id
         self.yearly_product_id = settings.creem_yearly_product_id
-        self._test_mode = self.api_key.startswith("creem_test_") if self.api_key else False
 
     @property
     def is_configured(self) -> bool:
@@ -48,7 +45,35 @@ class CreemService:
 
     @property
     def base_url(self) -> str:
-        return self.TEST_BASE_URL if self._test_mode else self.LIVE_BASE_URL
+        return self.TEST_BASE_URL if self.mode == "test" else self.LIVE_BASE_URL
+
+    @property
+    def mode(self) -> str:
+        return "test" if self.api_key.startswith("creem_test_") else "prod"
+
+    async def validate_subscription_product(self, billing_period: str) -> bool:
+        """Check that Creem will charge the published USD base price and cadence."""
+        if billing_period == "monthly":
+            product_id = self.monthly_product_id
+            amount, cadence = round(EARLY_ADOPTER_MONTHLY_PRICE * 100), "every-month"
+        else:
+            product_id = self.yearly_product_id
+            amount, cadence = round(EARLY_ADOPTER_YEARLY_PRICE * 100), "every-year"
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(
+                    f"{self.base_url}/v1/products",
+                    params={"product_id": product_id},
+                    headers={"x-api-key": self.api_key},
+                )
+                response.raise_for_status()
+                product = response.json()
+        except (httpx.HTTPError, ValueError):
+            return False
+        return isinstance(product, dict) and all(product.get(key) == value for key, value in {
+            "id": product_id, "mode": self.mode, "billing_type": "recurring",
+            "billing_period": cadence, "currency": "USD", "price": amount, "status": "active",
+        }.items())
 
     async def create_subscription_checkout(
         self,
@@ -285,15 +310,13 @@ class CreemService:
                 "plan": "early_adopter_monthly",
                 "name": "Early Adopter Monthly",
                 "price": EARLY_ADOPTER_MONTHLY_PRICE,
-                "price_display": f"${EARLY_ADOPTER_MONTHLY_PRICE}",
+                "price_display": f"${EARLY_ADOPTER_MONTHLY_PRICE:.2f}",
                 "price_unit": "/month",
-                "regular_price": REGULAR_MONTHLY_PRICE,
-                "regular_price_display": f"${REGULAR_MONTHLY_PRICE}",
                 "product_id": settings.creem_monthly_product_id,
                 "is_unlimited": True,
                 "is_early_adopter": True,
-                "description": "Unlimited analyses + power transfer report. Lock in this price forever.",
-                "description_zh": "无限次分析 + 发力脱节检测报告。锁定此价格，后续涨价不影响。",
+                "description": "Unlimited analyses and power transfer reports. Billed monthly.",
+                "description_zh": "无限次分析和发力脱节检测报告，按月收费。",
             })
 
         if settings.creem_yearly_product_id:
@@ -301,17 +324,15 @@ class CreemService:
                 "plan": "early_adopter_yearly",
                 "name": "Early Adopter Yearly",
                 "price": EARLY_ADOPTER_YEARLY_PRICE,
-                "price_display": f"${EARLY_ADOPTER_YEARLY_PRICE}",
+                "price_display": f"${EARLY_ADOPTER_YEARLY_PRICE:.2f}",
                 "price_unit": "/year",
                 "monthly_equivalent": f"${EARLY_ADOPTER_YEARLY_PRICE / 12:.2f}/month",
-                "regular_price": REGULAR_MONTHLY_PRICE * 12,
-                "regular_price_display": f"${REGULAR_MONTHLY_PRICE * 12:.0f}",
                 "product_id": settings.creem_yearly_product_id,
                 "is_unlimited": True,
                 "is_early_adopter": True,
                 "is_best_value": True,
-                "description": f"Unlimited analyses + power transfer report. ~${EARLY_ADOPTER_YEARLY_PRICE / 12:.2f}/month, lock in forever.",
-                "description_zh": f"无限次分析 + 发力脱节检测报告。约 ${EARLY_ADOPTER_YEARLY_PRICE / 12:.2f}/月，锁定此价格。",
+                "description": f"Unlimited analyses + power transfer report. ${EARLY_ADOPTER_YEARLY_PRICE / 12:.2f}/month equivalent, billed yearly.",
+                "description_zh": f"无限次分析 + 发力脱节检测报告。折合 ${EARLY_ADOPTER_YEARLY_PRICE / 12:.2f}/月，按年收费。",
             })
 
         return plans

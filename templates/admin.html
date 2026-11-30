@@ -1051,12 +1051,12 @@ async function loadDashboard() {
             <div class="stat-card accent-indigo">
                 <div class="label">Monthly Subs</div>
                 <div class="value">${stats.monthly_subscribers || 0}</div>
-                <div class="sub">$4.99/mo Early Adopter</div>
+                <div class="sub">$9.90/mo Early Adopter</div>
             </div>
             <div class="stat-card accent-amber">
                 <div class="label">Yearly Subs</div>
                 <div class="value">${stats.yearly_subscribers || 0}</div>
-                <div class="sub">$39.99/yr Early Adopter</div>
+                <div class="sub">$79.90/yr Early Adopter</div>
             </div>
             <div class="stat-card accent-rose">
                 <div class="label">Expired</div>
@@ -1264,8 +1264,8 @@ async function loadSubscriptions() {
 
 function planLabel(plan) {
     const map = {
-        'early_adopter_monthly': 'Pro Monthly ($4.99)',
-        'early_adopter_yearly': 'Pro Yearly ($39.99)',
+        'early_adopter_monthly': 'Pro Monthly',
+        'early_adopter_yearly': 'Pro Yearly',
         'regular': 'Regular',
         'free': 'Free'
     };

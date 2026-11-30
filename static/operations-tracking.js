@@ -1,7 +1,7 @@
 // Establish cookie via the existing trial bootstrap; never compete to initialize it.
 (() => {
   const excluded = () => ['localhost','127.0.0.1'].includes(location.hostname) || localStorage.getItem('skip_tracking') === '1';
-  const engine = document.body.hasAttribute('data-engine-auth');
+  const engine = document.querySelector('meta[name="formrefine-auth-provider"]')?.content === 'google';
   const endpoint = engine ? '/api/v1/videos/telemetry' : '/api/v1/audit';
   let sent = false;
   window.recordOperationsVisit = async function() {

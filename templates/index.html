@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     {{SEO_METADATA}}
+    <meta name="formrefine-auth-provider" content="{{FORMREFINE_AUTH_PROVIDER}}">
+    <meta name="formrefine-member-billing" content="{{FORMREFINE_MEMBER_BILLING}}">
     <!-- Supabase JS SDK -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
@@ -3851,7 +3853,11 @@
 <script src="/static/shot-rhythm.js" defer></script>
 <script src="/static/public-navigation.js" defer></script>
 <script src="/static/shot-trends.js?v=20261117-charts" defer></script>
-<style>body[data-engine-auth] :is(#dropdownSubscribeBtn,.stat-card.free-trial,.fb-retain){display:none!important}</style>
+<style>
+#analysisCreditsCard { display: inline-grid; margin: 0 0 14px; padding: 8px 14px; color: inherit; font: inherit; cursor: pointer; }
+#analysisCreditsCard:disabled { opacity: 1; cursor: default; }
+#analysisCreditsCard .stat-value { font-size: 1.25rem; line-height: 1.2; }
+</style>
 </head>
 <body>
     <!-- 支付成功 Toast 通知 -->
@@ -3912,7 +3918,7 @@
             <!-- Early Adopter Banner -->
             <div id="earlyAdopterBanner" style="background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(99,102,241,0.15));border:1px solid rgba(168,85,247,0.3);border-radius:12px;padding:12px 16px;margin-bottom:16px;">
                 <div style="font-size:0.75rem;font-weight:700;color:#a855f7;margin-bottom:3px;" data-i18n="pricing.earlyAdopter">V1.0 EARLY ADOPTER PRICING</div>
-                <div style="font-size:0.78rem;color:rgba(255,255,255,0.6);line-height:1.5;" data-i18n="pricing.earlyAdopterDesc">Subscribe now and lock in $4.99/month forever. Regular price will be $7.99/month.</div>
+                <div style="font-size:0.78rem;color:rgba(255,255,255,0.6);line-height:1.5;" data-i18n="pricing.earlyAdopterDesc">Your subscription renews monthly or yearly, depending on the plan you choose.</div>
             </div>
             <div class="payment-plans" id="paymentPlans">
                 <!-- Monthly Plan -->
@@ -3920,8 +3926,8 @@
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <div>
                             <div style="font-size:0.85rem;color:rgba(255,255,255,0.5);" data-i18n="pricing.monthly">Monthly</div>
-                            <div style="font-size:1.8rem;font-weight:700;color:#fff;"><span class="payment-original-price">$7.99</span>$4.99<span style="font-size:0.8rem;color:rgba(255,255,255,0.4);">/month</span></div>
-                            <div style="font-size:0.75rem;color:#a855f7;margin-top:4px;" data-i18n="pricing.lockForever">Lock in forever</div>
+                            <div style="font-size:1.8rem;font-weight:700;color:#fff;">$9.90<span style="font-size:0.8rem;color:rgba(255,255,255,0.4);">/month</span></div>
+                            <div style="font-size:0.75rem;color:#a855f7;margin-top:4px;" data-i18n="pricing.lockForever">Billed monthly</div>
                         </div>
                         <div id="monthlyCheck" style="display:flex;width:22px;height:22px;border-radius:50%;background:#a855f7;align-items:center;justify-content:center;color:#fff;font-size:12px;">✓</div>
                     </div>
@@ -3931,8 +3937,8 @@
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <div>
                             <div style="font-size:0.85rem;color:rgba(255,255,255,0.5);" data-i18n="pricing.yearly">Yearly</div>
-                            <div style="font-size:1.8rem;font-weight:700;color:#fff;"><span class="payment-original-price">$95.88</span>$39.99<span style="font-size:0.8rem;color:rgba(255,255,255,0.4);">/year</span></div>
-                            <div style="font-size:0.75rem;color:#6366f1;margin-top:4px;" data-i18n="pricing.yearlySave">~$3.33/mo · Best value</div>
+                            <div style="font-size:1.8rem;font-weight:700;color:#fff;"><s class="payment-original-price" aria-label="$118.80 for 12 monthly payments" title="12 monthly payments">$118.80</s>$79.90<span style="font-size:0.8rem;color:rgba(255,255,255,0.4);">/year</span></div>
+                            <div style="font-size:0.75rem;color:#6366f1;margin-top:4px;" data-i18n="pricing.yearlySave">$6.66/mo equivalent · Save 33%</div>
                         </div>
                         <div id="yearlyCheck" style="display:flex;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,0.1);align-items:center;justify-content:center;color:rgba(255,255,255,0.3);font-size:12px;">✓</div>
                     </div>
@@ -4043,8 +4049,11 @@
                         <button class="user-dropdown-logout" id="dropdownManageTemplatesBtn" onclick="openTemplateManager()" style="display:none; color: #48dbfb;">
                             <span>📋</span> <span data-i18n="upload.manageTemplates">Manage Templates</span>
                         </button>
-                        <button class="user-dropdown-logout" id="dropdownSubscribeBtn" onclick="openPaymentModal()" style="color: #a855f7;">
+                        <button class="user-dropdown-logout" id="dropdownSubscribeBtn" onclick="openPaymentModal()" style="display:none;color:#a855f7;">
                             <span>⭐</span> <span data-i18n="pricing.subscribe">Subscribe</span>
+                        </button>
+                        <button class="user-dropdown-logout" id="cancelSubscriptionBtn" onclick="cancelEngineSubscription(this)" style="display:none">
+                            Cancel at renewal
                         </button>
                         <button class="user-dropdown-logout" onclick="handleLogout()">
                             <span>🚪</span> Logout
@@ -4071,6 +4080,10 @@
                     <div id="shotRhythmUpload"><p class="rhythm-focus">Checking your shot rhythm</p></div>
                     <p class="one-hint" style="font-size:16px;margin:0 0 14px">Use the shooting form checker to review your dip, release, and follow-through.</p>
                     <h2 data-i18n="upload.title">Upload Video</h2>
+                    <button type="button" id="analysisCreditsCard" class="stat-card free-trial" onclick="openCreditsCard()" disabled>
+                        <span class="stat-value" id="freeTrialCount" aria-live="polite">—</span>
+                        <span class="stat-label" id="freeTrialLabel" data-i18n="welcome.freeRemaining">Free Trials Left</span>
+                    </button>
                     
                     <div class="upload-area" id="uploadArea" role="button" tabindex="0" aria-label="Choose a shooting video">
                         <div class="upload-icon" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></div>
@@ -4142,10 +4155,6 @@
                             <div class="stat-card">
                                 <div class="stat-value" id="analyzedCount">0</div>
                                 <div class="stat-label" data-i18n="welcome.analyzed">Analyses Done</div>
-                            </div>
-                            <div class="stat-card free-trial" onclick="openPaymentModal()" style="cursor: pointer;" title="Subscribe for unlimited">
-                                <div class="stat-value" id="freeTrialCount">3</div>
-                                <div class="stat-label" id="freeTrialLabel" data-i18n="welcome.freeRemaining">Free Trials Left</div>
                             </div>
                         </div>
 
@@ -4368,7 +4377,8 @@
         const SUPABASE_URL = '{{SUPABASE_URL}}';
         const SUPABASE_ANON_KEY = '{{SUPABASE_ANON_KEY}}';
 
-        const engineAuth = document.body.hasAttribute('data-engine-auth');
+        const usesGoogleLogin = document.querySelector('meta[name="formrefine-auth-provider"]')?.content === 'google';
+        const memberBillingEnabled = document.querySelector('meta[name="formrefine-member-billing"]')?.content === 'enabled';
         let supabaseClient = null;
         let currentUser = null;
         let pendingAnalysis = false;
@@ -4383,7 +4393,7 @@
 
         // 初始化 Supabase 客户端
         async function initSupabase() {
-            if (engineAuth) {
+            if (usesGoogleLogin) {
                 try {
                     const response = await fetch('/_auth/me', {cache: 'no-store'});
                     const session = await response.json();
@@ -4498,7 +4508,11 @@
             // 先显示加载状态，再获取真实次数
             const countEl = document.getElementById('freeTrialCount');
             if (countEl) countEl.textContent = '--';
-            fetchCredits();
+            if (memberBillingEnabled && new URLSearchParams(location.search).get('payment') === 'success') {
+                confirmEnginePayment();
+            } else {
+                fetchCredits();
+            }
             setTimeout(async () => { if (await saveTrialToAccount()) resumePendingAnalysis(); }, 0);
 
             // 移除分析完成后的登录引导（如果存在）
@@ -4543,13 +4557,21 @@
 
         // 获取用户剩余分析次数
         async function fetchCredits() {
-            if (engineAuth) {
+            if (usesGoogleLogin && (!memberBillingEnabled || !currentUser)) {
                 creditsUnlimited = Boolean(currentUser);
+                document.getElementById('analysisCreditsCard').disabled = creditsUnlimited;
+                const count = document.getElementById('freeTrialCount');
+                const label = document.getElementById('freeTrialLabel');
+                count.textContent = t(creditsUnlimited ? 'welcome.unlimitedAnalyses' : 'welcome.signInToAnalyze');
+                label.dataset.i18n = creditsUnlimited ? 'welcome.freeRemaining' : 'welcome.analysisAccess';
+                label.textContent = t(label.dataset.i18n);
                 return {is_unlimited: creditsUnlimited, credits_remaining: 0};
             }
             try {
                 const headers = await getAuthHeaders();
-                const response = await fetch(currentUser ? '/api/v1/auth/credits' : '/api/v1/trial/status', { headers });
+                const endpoint = memberBillingEnabled ? '/api/v1/payment/entitlement' :
+                    currentUser ? '/api/v1/auth/credits' : '/api/v1/trial/status';
+                const response = await fetch(endpoint, { headers, cache: 'no-store' });
                 if (response.status === 401) return {authExpired: true};
                 if (response.ok) {
                     const data = await response.json();
@@ -4563,6 +4585,8 @@
                     const countEl = document.getElementById('freeTrialCount');
                     const labelEl = document.getElementById('freeTrialLabel');
                     const cardEl = countEl?.closest('.stat-card');
+                    if (cardEl) cardEl.disabled = false;
+                    if (labelEl) labelEl.dataset.i18n = 'welcome.freeRemaining';
                     if (countEl) {
                         if (creditsUnlimited) {
                             // 订阅用户：显示 Pro + 到期时间
@@ -4685,6 +4709,8 @@
             const subscribeBtn = document.getElementById('dropdownSubscribeBtn');
             const proInfo = document.getElementById('dropdownProInfo');
             const proBadge = document.getElementById('userProBadge');
+            const cancelBtn = document.getElementById('cancelSubscriptionBtn');
+            if (cancelBtn) cancelBtn.style.display = memberBillingEnabled && subscriptionStatus === 'active' ? 'flex' : 'none';
 
             // 头像旁 PRO 徽章：已订阅时显示
             if (proBadge) {
@@ -4706,7 +4732,7 @@
                 if (proLabel) proLabel.textContent = `Pro · ${planName}`;
             } else {
                 // 未订阅：显示 Subscribe 按钮，隐藏 Pro 信息
-                subscribeBtn.style.display = 'flex';
+                subscribeBtn.style.display = !usesGoogleLogin || memberBillingEnabled ? 'flex' : 'none';
                 proInfo.style.display = 'none';
             }
         }
@@ -4720,7 +4746,7 @@
         }
 
         function openAuthModal() {
-            if (engineAuth) {
+            if (usesGoogleLogin) {
                 location.assign('/_auth/google/start?next=' + encodeURIComponent(location.hash === '#shotRhythmUpload' ? '/app#shotRhythmUpload' : '/app#oneUpload'));
                 return;
             }
@@ -4759,6 +4785,14 @@
                 if (yearlyCheck) { yearlyCheck.style.background = '#6366f1'; yearlyCheck.style.color = '#fff'; }
                 if (monthlyCheck) { monthlyCheck.style.background = 'rgba(255,255,255,0.1)'; monthlyCheck.style.color = 'rgba(255,255,255,0.3)'; }
             }
+        }
+
+        function openCreditsCard() {
+            if (usesGoogleLogin && (!memberBillingEnabled || !currentUser)) {
+                if (!currentUser) openAuthModal();
+                return;
+            }
+            openPaymentModal();
         }
 
         async function openPaymentModal() {
@@ -4816,6 +4850,7 @@
 
         // 检查支付成功回调
         function checkPaymentSuccess() {
+            if (usesGoogleLogin) return;
             const params = new URLSearchParams(window.location.search);
             if (params.get('payment') === 'success') {
                 // 清除 URL 参数
@@ -4824,6 +4859,38 @@
                 showPaymentToast();
                 // 刷新 credits（如果已登录会自动更新 UI）
                 fetchCredits();
+            }
+        }
+
+        async function confirmEnginePayment() {
+            const hint = document.getElementById('oneUploadHint');
+            if (hint) hint.textContent = 'Confirming your subscription…';
+            for (let attempt = 0; attempt < 8; attempt++) {
+                const entitlement = await fetchCredits();
+                if (entitlement?.is_unlimited) {
+                    history.replaceState(null, '', '/app');
+                    if (hint) hint.textContent = 'Your subscription is active. Choose a video to analyze.';
+                    showPaymentToast();
+                    return;
+                }
+                if (entitlement?.authExpired) break;
+                await new Promise(resolve => setTimeout(resolve, 1500));
+            }
+            if (hint) hint.textContent = 'Payment confirmation is pending. Refresh this page in a moment.';
+        }
+
+        async function cancelEngineSubscription(button) {
+            if (!confirm('Cancel renewal? Your subscription stays active until the current billing period ends.')) return;
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/v1/payment/cancel-subscription', {method: 'POST'});
+                if (!response.ok) throw new Error('Could not cancel renewal. Please try again.');
+                alert('Renewal is canceled. Your access continues to the end of the billing period.');
+                await fetchCredits();
+            } catch (error) {
+                alert(error.message);
+            } finally {
+                button.disabled = false;
             }
         }
 
@@ -5002,7 +5069,7 @@
 
         // 登出
         async function handleLogout() {
-            if (engineAuth) {
+            if (usesGoogleLogin) {
                 const response = await fetch('/_auth/logout', {method: 'POST'});
                 if (response.ok) location.replace('/app');
                 return;
@@ -5051,7 +5118,7 @@
         // 用户行为埋点上报（fire-and-forget，失败不影响主流程）
         async function trackEvent(action, details = {}) {
             // 本地调试环境一律不上报：本地进程连的可能是线上同一个库，灌进漏斗会污染真实数据
-            if (engineAuth) return;
+            if (usesGoogleLogin) return;
             const host = location.hostname;
             if (host === 'localhost' || host === '127.0.0.1') return;
 
@@ -5250,7 +5317,7 @@
                             </div>
                         </div>
                         <div class="history-item-actions" onclick="event.stopPropagation()">
-                            ${engineAuth && item.status === 'completed' ? `<a class="history-item-view" href="/api/v1/videos/tasks/${encodeURIComponent(item.task_id)}/source">Original video</a>` : ''}
+                            ${usesGoogleLogin && item.status === 'completed' ? `<a class="history-item-view" href="/api/v1/videos/tasks/${encodeURIComponent(item.task_id)}/source">Original video</a>` : ''}
                             <button class="history-item-view" onclick="viewHistoryDetail('${item.task_id}')">${t.viewDetail}</button>
                             <button class="history-item-delete" onclick="deleteHistoryItem('${item.task_id}')">${t.delete}</button>
                         </div>
@@ -5576,11 +5643,11 @@
                     freeNote: '注册送 3 次免费分析',
                     earlyAdopterMonthly: '早期用户月付',
                     earlyAdopterYearly: '早期用户年付',
-                    lockPriceNote: '锁定此价格，永久不变',
-                    yearlyNote: '约 $3.33/月，锁定价格',
+                    lockPriceNote: '按月收费',
+                    yearlyNote: '按年收费，折合 $6.66/月',
                     earlyAdopterBadge: '早期用户',
                     bestValueBadge: '最划算',
-                    regularPriceNote: '后续加评分体系、改善建议、进步曲线后，新用户价格将调整为 $7.99/月。'
+                    regularPriceNote: '年付按年一次性收取。'
                 },
                 auth: {
                     freeTrial: '新用户可获得 3 次免费分析！'
@@ -5593,14 +5660,14 @@
                     title: '选择方案',
                     subtitle: '无限次分析，早期用户定价',
                     earlyAdopter: 'V1.0 早期用户定价',
-                    earlyAdopterDesc: '现在订阅即锁定 $4.99/月永久不变。后续新用户价格将调整为 $7.99/月。',
+                    earlyAdopterDesc: '订阅将按所选套餐每月或每年自动续费。',
                     monthly: '月付',
                     yearly: '年付',
-                    lockForever: '锁定价格，永久不变',
-                    yearlySave: '约 $3.33/月 · 最划算',
+                    lockForever: '按月收费',
+                    yearlySave: '折合 $6.66/月 · 省 33%',
                     unlimitedAnalyses: '无限次分析',
                     powerTransferReport: '发力脱节检测报告',
-                    lockedPrice: '锁定价格 — 永不涨价',
+                    lockedPrice: '自动续费',
                     subscribeNow: '立即订阅',
                     processing: '处理中...',
                     alreadySubscribed: '您已有活跃订阅',
@@ -5625,6 +5692,9 @@
                     title: '准备开始分析',
                     analyzed: '已完成分析',
                     freeRemaining: '剩余次数',
+                    unlimitedAnalyses: '不限次数',
+                    signInToAnalyze: '登录后分析',
+                    analysisAccess: '分析权限',
                     unlimited: '无限次',
                     expires: '到期',
                     cancelAt: '后取消',
@@ -5865,11 +5935,11 @@
                     freeNote: '3 free analyses on signup',
                     earlyAdopterMonthly: 'Early Adopter Monthly',
                     earlyAdopterYearly: 'Early Adopter Yearly',
-                    lockPriceNote: 'Lock in this price forever',
-                    yearlyNote: '~$3.33/month, lock forever',
+                    lockPriceNote: 'Billed monthly',
+                    yearlyNote: '$6.66/month equivalent, billed yearly',
                     earlyAdopterBadge: 'EARLY ADOPTER',
                     bestValueBadge: 'BEST VALUE',
-                    regularPriceNote: 'Regular price will be $7.99/month when we add scoring, coaching tips, and progress tracking.'
+                    regularPriceNote: 'The yearly plan is charged once per year.'
                 },
                 auth: {
                     freeTrial: 'New users get 3 free analyses!'
@@ -5882,14 +5952,14 @@
                     title: 'Choose Your Plan',
                     subtitle: 'Unlimited analyses with Early Adopter pricing',
                     earlyAdopter: 'V1.0 EARLY ADOPTER PRICING',
-                    earlyAdopterDesc: 'Subscribe now and lock in $4.99/month forever. Regular price will be $7.99/month when we add scoring, coaching tips, and progress tracking.',
+                    earlyAdopterDesc: 'Your subscription renews monthly or yearly, depending on the plan you choose.',
                     monthly: 'Monthly',
                     yearly: 'Yearly',
-                    lockForever: 'Lock in forever',
-                    yearlySave: '~$3.33/mo · Best value',
+                    lockForever: 'Billed monthly',
+                    yearlySave: '$6.66/mo equivalent · Save 33%',
                     unlimitedAnalyses: 'Unlimited analyses',
                     powerTransferReport: 'Power transfer disconnect report',
-                    lockedPrice: 'Locked price — never increases',
+                    lockedPrice: 'Automatic renewal',
                     subscribeNow: 'Subscribe Now',
                     processing: 'Processing...',
                     alreadySubscribed: 'You already have an active subscription',
@@ -5913,7 +5983,10 @@
                 welcome: {
                     title: 'Ready to Analyze',
                     analyzed: 'Analyses Done',
-                    freeRemaining: 'Credits Left',
+                    freeRemaining: 'Free Trials Left',
+                    unlimitedAnalyses: 'Unlimited',
+                    signInToAnalyze: 'Sign in to analyze',
+                    analysisAccess: 'Analysis access',
                     unlimited: 'Unlimited',
                     expires: 'expires',
                     cancelAt: 'then cancel',
@@ -6270,7 +6343,7 @@
         }
 
         function handleFile(file) {
-            if (engineAuth && !currentUser) { openAuthModal(); return; }
+            if (usesGoogleLogin && !currentUser) { openAuthModal(); return; }
             if (analysisBusy) return;
             pendingAnalysis = false;
             // Validate file type
@@ -6377,6 +6450,9 @@
 
                 if (uploadResponse.status === 403 && !currentUser) {
                     resetUploadState(); pendingAnalysis = true; openAuthModal(); return;
+                }
+                if (uploadResponse.status === 402 && currentUser) {
+                    resetUploadState(); openPaymentModal(); return;
                 }
                 if (uploadResponse.status === 401) {
                     resetUploadState();

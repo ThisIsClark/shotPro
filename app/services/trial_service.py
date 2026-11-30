@@ -24,6 +24,10 @@ class TrialStore:
             conn.execute('CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, used INTEGER DEFAULT 0)')
             conn.execute('''CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, visitor TEXT,
                 owner TEXT, filename TEXT, state TEXT, created REAL, expires REAL, ip TEXT)''')
+            if settings.engine_creem_billing:
+                from .engine_billing import install_tables
+
+                install_tables(conn)
             conn.commit()
             yield conn
             conn.commit()
@@ -52,7 +56,7 @@ class TrialStore:
             active = db.execute("SELECT 1 FROM reports WHERE visitor=? AND state='processing'", (vid,)).fetchone()
             return 0 if active or (row and row['used']) else 1
 
-    def reserve(self, task, vid, owner, filename, ip):
+    def reserve(self, task, vid, owner, filename, ip, *, meter_engine=False):
         now = time.time()
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -68,6 +72,10 @@ class TrialStore:
                 recent = db.execute('SELECT COUNT(*) FROM reports WHERE ip=? AND visitor IS NOT NULL AND created>?', (ip, now-3600)).fetchone()[0]
                 if count >= settings.trial_daily_limit or recent >= settings.trial_ip_hourly_limit:
                     raise HTTPException(429, 'Free trials are temporarily busy. Please sign in or try later.')
+            if meter_engine and settings.engine_creem_billing:
+                from .engine_billing import reserve_analysis
+
+                reserve_analysis(db, owner, task)
             db.execute('INSERT INTO reports VALUES (?,?,?,?,?,?,?,?)',
                        (task, vid, owner, filename, 'processing', now, None if owner else now+86400, ip))
 

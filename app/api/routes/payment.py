@@ -4,9 +4,8 @@ Payment API Routes
 
 定价方案：
 - Free: $0 — 注册送 3 次免费分析
-- Early Adopter 月付: $4.99/月 — 无限次分析（锁定价格）
-- Early Adopter 年付: $39.99/年 — 无限次分析（锁定价格，约 $3.33/月）
-- Regular Price: $7.99/月 — 加评分体系、改善建议、进步曲线后对新用户生效
+- Early Adopter 月付: $9.90/月 — 无限次分析
+- Early Adopter 年付: $79.90/年 — 无限次分析
 """
 
 import json
@@ -14,10 +13,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
-from ..deps import get_current_user_optional, get_current_user_required
-from ...services.creem_service import creem_service
+from ..deps import get_current_user_optional
+from ...services.creem_service import EARLY_ADOPTER_MONTHLY_PRICE, creem_service
 from ...services.db_service import db_service
 from ...services.audit_service import audit_service, AuditAction
+from ...config import settings
+from ...services import engine_billing
+from ...services.trial_service import trial_store
 
 router = APIRouter(prefix="/payment", tags=["payment"])
 
@@ -71,15 +73,24 @@ class CancelSubscriptionResponse(BaseModel):
 
 # ===== Routes =====
 
+@router.get("/entitlement")
+async def get_engine_entitlement(user: Optional[dict] = Depends(get_current_user_optional)):
+    if not user or user.get("provider") != "gefei":
+        raise HTTPException(401, "Sign in on FormRefine.")
+    if not engine_billing.ready():
+        raise HTTPException(503, "Billing is temporarily unavailable.")
+    with trial_store.db() as db:
+        return engine_billing.entitlement(db, user["id"])
+
 @router.get("/plans", response_model=PlansResponse)
 async def get_plans():
     """获取订阅计划信息"""
     plans = creem_service.get_plans_info()
     return PlansResponse(
         plans=[PlanInfo(**p) for p in plans],
-        regular_price=7.99,
-        early_adopter_message="V1.0 Early Adopter Pricing — Subscribe now and lock in $4.99/month forever. Regular price will be $7.99/month when we add scoring, coaching tips, and progress tracking.",
-        early_adopter_message_zh="V1.0 早期用户定价 — 现在订阅即锁定 $4.99/月永久不变。后续加评分体系、改善建议、进步曲线后，新用户价格将调整为 $7.99/月。",
+        regular_price=EARLY_ADOPTER_MONTHLY_PRICE,
+        early_adopter_message="Your subscription renews monthly or yearly, depending on the plan you choose.",
+        early_adopter_message_zh="订阅将按所选套餐每月或每年自动续费。",
     )
 
 
@@ -134,8 +145,17 @@ async def create_subscription(
             detail="billing_period must be 'monthly' or 'yearly'",
         )
 
-    # 检查用户是否已有活跃订阅
-    if db_service.is_available() and user_id:
+    engine_member = user.get("provider") == "gefei"
+    if engine_member:
+        if not engine_billing.ready():
+            raise HTTPException(503, "Billing is temporarily unavailable.")
+        with trial_store.db() as db:
+            subscribed = engine_billing.active_subscription(db, user_id)
+        if subscribed:
+            raise HTTPException(409, "You already have an active subscription")
+        if not await creem_service.validate_subscription_product(request.billing_period):
+            raise HTTPException(503, "Could not verify this plan's price. Please try again.")
+    elif db_service.is_available() and user_id:
         existing_sub = await db_service.get_user_subscription(user_id)
         if existing_sub and existing_sub.get("status") in ("active", "scheduled_cancel"):
             raise HTTPException(
@@ -143,7 +163,7 @@ async def create_subscription(
                 detail="You already have an active subscription",
             )
 
-    origin = str(req.base_url).rstrip("/")
+    origin = settings.engine_session_origin if engine_member else str(req.base_url).rstrip("/")
     result = await creem_service.create_subscription_checkout(
         user_id=user_id,
         billing_period=request.billing_period,
@@ -201,10 +221,27 @@ async def get_subscription_status(
 
 @router.post("/cancel-subscription", response_model=CancelSubscriptionResponse)
 async def cancel_subscription(
-    user: dict = Depends(get_current_user_required),
+    user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """取消当前用户的订阅（到期后取消，保留当前周期访问权限）"""
+    if not user or not user.get("id"):
+        raise HTTPException(401, "Login required to cancel a subscription.")
     user_id = user.get("id")
+
+    if user.get("provider") == "gefei":
+        if not engine_billing.ready():
+            raise HTTPException(503, "Billing is temporarily unavailable.")
+        with trial_store.db() as db:
+            sub = engine_billing.active_subscription(db, user_id)
+        if not sub:
+            raise HTTPException(404, "No active subscription found.")
+        if sub["state"] != "scheduled_cancel":
+            if not await creem_service.cancel_subscription(sub["id"], mode="scheduled"):
+                raise HTTPException(502, "Failed to cancel subscription with payment provider.")
+            with trial_store.db() as db:
+                db.execute("UPDATE engine_subscriptions SET state='scheduled_cancel' WHERE id=? AND state='active'",
+                           (sub["id"],))
+        return CancelSubscriptionResponse(success=True, message="Subscription ends after the current billing period.")
 
     if user.get("is_local"):
         raise HTTPException(
@@ -259,7 +296,10 @@ async def creem_webhook(request: Request):
     无需认证（Creem 服务器调用），通过签名验证真实性。
     """
     body = await request.body()
-    payload_str = body.decode("utf-8")
+    try:
+        payload_str = body.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(400, "Invalid payload")
 
     # 验证签名
     signature = request.headers.get("creem-signature", "")
@@ -277,6 +317,16 @@ async def creem_webhook(request: Request):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid payload",
         )
+
+    if not isinstance(event, dict):
+        raise HTTPException(400, "Invalid payload")
+    if settings.engine_session_origin:
+        if not engine_billing.ready():
+            raise HTTPException(503, "Billing is temporarily unavailable.")
+        with trial_store.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            engine_billing.apply_event(db, event)
+        return {"status": "ok"}
 
     event_type = event.get("eventType", "")
     print(f"[Creem Webhook] Received event: {event_type}")

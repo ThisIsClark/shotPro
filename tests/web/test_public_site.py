@@ -102,11 +102,34 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
         self.assertRegex(css, r'--court-font:\s*system-ui,\s*sans-serif')
         self.assertNotRegex(css, r'font-size:\s*(?:[0-9]|1[01])(?:\.\d+)?px\b')
 
+    async def test_subscription_display_matches_the_configured_plan_catalog(self):
+        with patch.multiple(settings, creem_monthly_product_id='prod_monthly_fixture',
+                            creem_yearly_product_id='prod_yearly_fixture', engine_auth_origin='',
+                            staging_engine_auth=False):
+            page = await self.client.get('/app')
+            response = await self.client.get('/api/v1/payment/plans')
+        self.assertEqual(response.status_code, 200)
+        plans = {plan['plan']: plan for plan in response.json()['plans']}
+        for key, expected_display, period in (
+            ('early_adopter_monthly', '$9.90', '/month'),
+            ('early_adopter_yearly', '$79.90', '/year'),
+        ):
+            plan = plans[key]
+            self.assertEqual(plan['price_display'], expected_display)
+            self.assertEqual(plan['price_unit'], period)
+            self.assertIn(plan['price_display'], page.text)
+        self.assertEqual(plans['early_adopter_yearly']['monthly_equivalent'], '$6.66/month')
+        self.assertIn('$6.66/mo equivalent · Save 33%', page.text)
+        self.assertIn('>$118.80</s>', page.text)
+        for old_price in ('$4.99', '$39.99', '$7.99', '$95.88', '$3.33'):
+            self.assertNotIn(old_price, page.text)
+            self.assertNotIn(old_price, response.text)
+
     async def test_staging_serves_product_ui_and_keeps_reports_private(self):
         with patch.object(settings, 'staging_engine_auth', True):
             home = await self.client.get('/app')
             self.assertEqual(home.status_code, 200)
-            self.assertIn('<body data-engine-auth>', home.text)
+            self.assertIn('<meta name="formrefine-auth-provider" content="google">', home.text)
             self.assertIn('historyBtn', Page(home.text).ids)
             for path in ('/guides', '/api/v1/templates/list', '/static/site-theme.css'):
                 self.assertEqual((await self.client.get(path)).status_code, 200, path)
@@ -140,7 +163,7 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(Page(response.text).canonicals, ['https://formrefine.ai' + path])
                 self.assertEqual(response.headers.get('x-formrefine-indexable'), '1')
             app_response = await self.client.get('/app')
-            self.assertIn('<body data-engine-auth>', app_response.text)
+            self.assertIn('<meta name="formrefine-auth-provider" content="google">', app_response.text)
             self.assertNotIn('/api/v1/videos/workspace/', app_response.text)
             privacy = await self.client.get('/privacy')
             self.assertIn('saved to your account after successful analysis', privacy.text)

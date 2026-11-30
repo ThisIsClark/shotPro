@@ -1,10 +1,21 @@
-# Attach the route only in the approved cutover window, after GeFeiSites is the custom domain origin.
+# Keep the production proxy on these paths. GeFeiSites serves the remaining paths.
 name = "formrefine-production-api"
 main = "../staging/proxy.js"
 compatibility_date = "2026-11-22"
 workers_dev = false
 preview_urls = false
-routes = [{ pattern = "formrefine.ai/*", zone_name = "formrefine.ai" }]
+routes = [
+  { pattern = "formrefine.ai/_auth/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/admin", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/admin/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/template_images/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/static/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/app", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/app/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/api/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/results/*", zone_name = "formrefine.ai" },
+  { pattern = "formrefine.ai/health", zone_name = "formrefine.ai" }
+]
 
 [vars]
 PUBLIC_HOST = "formrefine.ai"

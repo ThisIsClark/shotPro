@@ -100,13 +100,14 @@ class Settings(BaseSettings):
     # Creem Payment Configuration
     creem_api_key: str = ""           # creem_test_xxx or creem_xxx (live)
     creem_webhook_secret: str = ""    # Webhook signing secret from Creem dashboard
+    engine_creem_billing: bool = False
 
     # One-time product (legacy, kept for compatibility)
     creem_product_id: str = ""        # Product ID for single analysis ($1.49/credit)
 
     # Subscription products
-    creem_monthly_product_id: str = ""  # Product ID for Early Adopter Monthly ($4.99/month)
-    creem_yearly_product_id: str = ""   # Product ID for Early Adopter Yearly ($39.99/year)
+    creem_monthly_product_id: str = ""  # Product ID for Early Adopter Monthly ($9.90/month)
+    creem_yearly_product_id: str = ""   # Product ID for Early Adopter Yearly ($79.90/year)
 
     class Config:
         env_file = ".env"
