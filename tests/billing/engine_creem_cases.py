@@ -127,6 +127,10 @@ class EngineCreemTest(unittest.TestCase):
     def test_disabled_feature_keeps_current_app_behaviour(self):
         with patch.object(settings, "engine_creem_billing", False):
             self.assertEqual(404, self.client.get(BILLING + "/entitlement").status_code)
+            self.assertEqual(401, self.webhook(signed=False).status_code)
+            with patch.object(engine_billing, "apply_event") as apply_event:
+                self.assertEqual(503, self.webhook().status_code)
+                apply_event.assert_not_called()
             self.assertIn('<meta name="formrefine-member-billing" content="disabled">', self.client.get("/app").text)
             self.reserve("legacy")
 

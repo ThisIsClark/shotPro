@@ -244,7 +244,8 @@ async def protect_report_media(request: Request, call_next):
         return await call_next(request)
     if settings.engine_session_origin and not public_read:
         from .services.engine_identity import verify_engine_member
-        if settings.engine_creem_billing and path in engine_billing.WEBHOOK_PATHS and request.method == "POST":
+        # The webhook verifies its Creem signature before checking billing readiness.
+        if path in engine_billing.WEBHOOK_PATHS and request.method == "POST":
             return await call_next(request)
         billing_member = settings.engine_creem_billing and engine_billing.MEMBER_PATHS.get(path) == request.method
         if not billing_member and not path.startswith(("/api/v1/videos/", "/results/", "/api/v1/export/")):
