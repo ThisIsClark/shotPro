@@ -3954,7 +3954,7 @@
                 <div data-i18n="pricing.alreadySubscribed">You already have an active subscription</div>
                 <button onclick="closePaymentModal()" style="margin-top:12px;padding:8px 20px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:rgba(255,255,255,0.6);cursor:pointer;" data-i18n="pricing.close">Close</button>
             </div>
-            <div class="payment-footer" data-i18n="pricing.footer">Secured by Creem · Cancel anytime</div>
+            <div class="payment-footer" data-i18n="pricing.footer">Secured by {{FORMREFINE_PAYMENT_PROCESSOR}} · Cancel anytime</div>
         </div>
     </div>
 
@@ -5967,7 +5967,7 @@
                     subscribe: 'Subscribe',
                     successTitle: 'Subscription Activated!',
                     successSub: 'You now have unlimited analyses',
-                    footer: 'Secured by Creem · Cancel anytime'
+                    footer: 'Secured by {{FORMREFINE_PAYMENT_PROCESSOR}} · Cancel anytime'
                 },
                 payment: {
                     buyCredits: 'Subscribe',
@@ -5977,7 +5977,7 @@
                     perCredit: '/credit',
                     successTitle: 'Payment Successful!',
                     successSub: 'Your subscription is now active',
-                    footer: 'Secured by Creem. Cancel anytime.',
+                    footer: 'Secured by {{FORMREFINE_PAYMENT_PROCESSOR}}. Cancel anytime.',
                     noProducts: 'No plans available yet'
                 },
                 welcome: {

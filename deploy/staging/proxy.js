@@ -27,7 +27,8 @@ export default {
     };
     const billingCallback = request.method === "POST" &&
       ["/api/payment/webhook", "/api/v1/payment/webhook"].includes(url.pathname);
-    const billingPath = billingCallback || billingMember[url.pathname] === request.method;
+    const waffoCallback = request.method === "POST" && url.pathname === "/api/v1/payment/waffo/webhook";
+    const billingPath = billingCallback || waffoCallback || billingMember[url.pathname] === request.method;
     if (!publicRead && !privatePath && !billingPath) {
       return new Response("Not found", { status: 404 });
     }
@@ -56,6 +57,9 @@ export default {
     }
     if (billingCallback && request.headers.has("creem-signature")) {
       headers.set("creem-signature", request.headers.get("creem-signature"));
+    }
+    if (waffoCallback && request.headers.has("x-waffo-signature")) {
+      headers.set("x-waffo-signature", request.headers.get("x-waffo-signature"));
     }
     const response = await fetch(upstream, {
       method: request.method, headers, body: request.body, redirect: "manual",

@@ -61,6 +61,14 @@ test('production proxy separates public pages, private reports and engine auth',
             assert.equal(calls.at(-1).headers.get('creem-signature'), 'fixture-signature');
             assert.equal((await worker.fetch(request(paymentPath), env)).status, 404);
         }
+        const waffoPath = '/api/v1/payment/waffo/webhook';
+        await worker.fetch(new Request('https://formrefine.ai' + waffoPath, {
+            method: 'POST', headers: { 'x-waffo-signature': 'waffo-signature-fixture' }, body: '{}',
+        }), env);
+        assert.equal(calls.at(-1).target, env.FASTAPI_ORIGIN + waffoPath);
+        assert.equal(calls.at(-1).headers.get('x-waffo-signature'), 'waffo-signature-fixture');
+        assert.equal((await worker.fetch(request(waffoPath), env)).status, 404);
+
         const loginPath = '/api/v1/admin/session';
         await worker.fetch(new Request('https://formrefine.ai' + loginPath, {
             method: 'POST',

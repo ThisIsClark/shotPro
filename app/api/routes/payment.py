@@ -18,7 +18,7 @@ from ...services.creem_service import EARLY_ADOPTER_MONTHLY_PRICE, creem_service
 from ...services.db_service import db_service
 from ...services.audit_service import audit_service, AuditAction
 from ...config import settings
-from ...services import engine_billing
+from ...services import engine_billing, waffo_service
 from ...services.trial_service import trial_store
 
 router = APIRouter(prefix="/payment", tags=["payment"])
@@ -133,12 +133,6 @@ async def create_subscription(
         user_agent=req.headers.get("user-agent")
     )
 
-    if not creem_service.is_subscription_configured:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Subscription service is not configured",
-        )
-
     if request.billing_period not in ("monthly", "yearly"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -146,6 +140,15 @@ async def create_subscription(
         )
 
     engine_member = user.get("provider") == "gefei"
+    if engine_member and settings.waffo_billing_enabled:
+        if req.headers.get("origin") != settings.engine_session_origin:
+            raise HTTPException(403, "Request must originate from FormRefine.")
+        if not waffo_service.ready():
+            raise HTTPException(503, "Waffo checkout is temporarily unavailable.")
+        return CheckoutResponse(**await waffo_service.create_checkout(user_id, request.billing_period))
+
+    if not creem_service.is_subscription_configured:
+        raise HTTPException(503, "Subscription service is not configured")
     if engine_member:
         if not engine_billing.ready():
             raise HTTPException(503, "Billing is temporarily unavailable.")
@@ -221,6 +224,7 @@ async def get_subscription_status(
 
 @router.post("/cancel-subscription", response_model=CancelSubscriptionResponse)
 async def cancel_subscription(
+    req: Request,
     user: Optional[dict] = Depends(get_current_user_optional),
 ):
     """取消当前用户的订阅（到期后取消，保留当前周期访问权限）"""
@@ -236,7 +240,13 @@ async def cancel_subscription(
         if not sub:
             raise HTTPException(404, "No active subscription found.")
         if sub["state"] != "scheduled_cancel":
-            if not await creem_service.cancel_subscription(sub["id"], mode="scheduled"):
+            if sub["id"].startswith("waffo:"):
+                if req.headers.get("origin") != settings.engine_session_origin:
+                    raise HTTPException(403, "Request must originate from FormRefine.")
+                if not sub["id"].startswith(f"waffo:{settings.waffo_mode_for_site}:"):
+                    raise HTTPException(503, "Waffo subscription management is unavailable.")
+                await waffo_service.cancel_subscription(sub["id"])
+            elif not await creem_service.cancel_subscription(sub["id"], mode="scheduled"):
                 raise HTTPException(502, "Failed to cancel subscription with payment provider.")
             with trial_store.db() as db:
                 db.execute("UPDATE engine_subscriptions SET state='scheduled_cancel' WHERE id=? AND state='active'",
@@ -287,6 +297,25 @@ async def cancel_subscription(
         )
 
 
+async def waffo_webhook(request: Request):
+    mode = settings.waffo_mode_for_site
+    if not mode or not settings.waffo_store_id:
+        raise HTTPException(404, "Route not found.")
+    body = await request.body()
+    if not waffo_service.verify_webhook(body, request.headers.get("X-Waffo-Signature", ""), mode):
+        raise HTTPException(401, "Invalid Waffo signature.")
+    try:
+        event = json.loads(body)
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid Waffo event.") from exc
+    if not isinstance(event, dict) or event.get("storeId") != settings.waffo_store_id or event.get("mode") != mode:
+        raise HTTPException(403, "Unexpected Waffo store or environment.")
+    with trial_store.db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        waffo_service.apply_event(db, event)
+    return {"status": "ok"}
+
+
 @router.post("/webhook")
 async def creem_webhook(request: Request):
     """
@@ -321,7 +350,7 @@ async def creem_webhook(request: Request):
     if not isinstance(event, dict):
         raise HTTPException(400, "Invalid payload")
     if settings.engine_session_origin:
-        if not engine_billing.ready():
+        if not engine_billing.creem_ready():
             raise HTTPException(503, "Billing is temporarily unavailable.")
         with trial_store.db() as db:
             db.execute("BEGIN IMMEDIATE")

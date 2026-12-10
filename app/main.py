@@ -168,7 +168,7 @@ def staging_workspace_html(html):
 # Private reports use the same ownership checks for API exports and static media.
 from .api.routes import trial
 from .services.trial_service import trial_store
-from .services import engine_billing
+from .services import engine_billing, waffo_service
 app.include_router(trial.router, prefix="/api/v1")
 
 @app.middleware("http")
@@ -245,9 +245,9 @@ async def protect_report_media(request: Request, call_next):
     if settings.engine_session_origin and not public_read:
         from .services.engine_identity import verify_engine_member
         # The webhook verifies its Creem signature before checking billing readiness.
-        if path in engine_billing.WEBHOOK_PATHS and request.method == "POST":
+        if path in (engine_billing.WEBHOOK_PATHS | {waffo_service.WEBHOOK_PATH}) and request.method == "POST":
             return await call_next(request)
-        billing_member = settings.engine_creem_billing and engine_billing.MEMBER_PATHS.get(path) == request.method
+        billing_member = settings.engine_billing_enabled and engine_billing.MEMBER_PATHS.get(path) == request.method
         if not billing_member and not path.startswith(("/api/v1/videos/", "/results/", "/api/v1/export/")):
             return JSONResponse({"detail": "Route not found."}, status_code=404)
         try:
@@ -307,6 +307,7 @@ app.include_router(export.router, prefix="/api/v1")
 app.include_router(templates.router)
 app.include_router(admin.router, prefix="/api/v1")  # 管理员路由
 app.include_router(payment.router, prefix="/api/v1")  # 付款路由
+app.add_api_route(waffo_service.WEBHOOK_PATH, payment.waffo_webhook, methods=["POST"])
 app.include_router(audit.router, prefix="/api/v1")  # 用户行为追踪路由
 app.add_api_route(audit.ENGINE_VISIT_PATH, audit.record_visit, methods=["POST"], include_in_schema=False)
 app.add_api_route(audit.ENGINE_JOURNEY_PATH, audit.journey_event, methods=["POST"], include_in_schema=False)
@@ -324,7 +325,9 @@ async def serve_app():
         # 将后端环境变量注入到前端，替换占位符
         uses_google_login = bool(settings.engine_session_origin)
         html = html.replace('{{FORMREFINE_AUTH_PROVIDER}}', 'google' if uses_google_login else 'legacy')
-        html = html.replace('{{FORMREFINE_MEMBER_BILLING}}', 'enabled' if settings.engine_creem_billing else 'disabled')
+        html = html.replace('{{FORMREFINE_MEMBER_BILLING}}', 'enabled' if settings.engine_billing_enabled else 'disabled')
+        processor = 'Waffo Pancake' if settings.waffo_billing_enabled else 'Creem'
+        html = html.replace('{{FORMREFINE_PAYMENT_PROCESSOR}}', processor)
         if uses_google_login:
             html = html.replace('1 free analysis without signup &nbsp; · &nbsp; 3 more with a free account',
                                 'Sign in with Google to save your video and compare your practice sessions.')

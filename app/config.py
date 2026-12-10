@@ -102,6 +102,28 @@ class Settings(BaseSettings):
     creem_webhook_secret: str = ""    # Webhook signing secret from Creem dashboard
     engine_creem_billing: bool = False
 
+    engine_waffo_billing: bool = False
+    waffo_mode: str = ""
+    waffo_merchant_id: str = ""
+    waffo_store_id: str = ""
+    waffo_private_key: SecretStr = SecretStr("")
+    waffo_monthly_product_id: str = ""
+    waffo_yearly_product_id: str = ""
+
+    @property
+    def waffo_mode_for_site(self) -> str:
+        modes = {"https://formrefine.ai": "prod", "https://staging.formrefine.ai": "test"}
+        expected = modes.get(self.engine_session_origin)
+        return self.waffo_mode if self.waffo_mode == expected else ""
+
+    @property
+    def waffo_billing_enabled(self) -> bool:
+        return self.engine_waffo_billing and bool(self.waffo_mode_for_site)
+
+    @property
+    def engine_billing_enabled(self) -> bool:
+        return self.engine_creem_billing or self.waffo_billing_enabled
+
     # One-time product (legacy, kept for compatibility)
     creem_product_id: str = ""        # Product ID for single analysis ($1.49/credit)
 

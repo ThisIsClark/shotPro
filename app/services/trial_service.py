@@ -24,10 +24,14 @@ class TrialStore:
             conn.execute('CREATE TABLE IF NOT EXISTS visitors (id TEXT PRIMARY KEY, used INTEGER DEFAULT 0)')
             conn.execute('''CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, visitor TEXT,
                 owner TEXT, filename TEXT, state TEXT, created REAL, expires REAL, ip TEXT)''')
-            if settings.engine_creem_billing:
+            if settings.engine_billing_enabled or settings.waffo_mode_for_site:
                 from .engine_billing import install_tables
 
                 install_tables(conn)
+            if settings.waffo_mode_for_site:
+                from .waffo_service import install_tables as install_waffo_tables
+
+                install_waffo_tables(conn)
             conn.commit()
             yield conn
             conn.commit()
@@ -72,7 +76,7 @@ class TrialStore:
                 recent = db.execute('SELECT COUNT(*) FROM reports WHERE ip=? AND visitor IS NOT NULL AND created>?', (ip, now-3600)).fetchone()[0]
                 if count >= settings.trial_daily_limit or recent >= settings.trial_ip_hourly_limit:
                     raise HTTPException(429, 'Free trials are temporarily busy. Please sign in or try later.')
-            if meter_engine and settings.engine_creem_billing:
+            if meter_engine and settings.engine_billing_enabled:
                 from .engine_billing import reserve_analysis
 
                 reserve_analysis(db, owner, task)

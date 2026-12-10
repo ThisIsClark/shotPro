@@ -26,6 +26,7 @@ CATALOG=[
  ('frontend-flow','前端操作流程','匿名上传、登录承接、重复点击和个人关键帧对比；使用 DOM/API 替身。','node','tests/web/frontend-flow.cjs','quick'),
  ('anonymous-trial','匿名试用与账户隔离','额度、并发预约、失败重试、认领、权限、媒体访问及任务生命周期。','discover','tests/trial','quick'),
  ('engine-creem','Google 会员订阅','模拟 Creem 验签、账户归属、订阅取消和分析额度。','file','tests/billing/engine_creem_cases.py','quick'),
+ ('engine-waffo','Waffo subscriptions','Verifies checkout environment, catalog and signed membership updates.','file','tests/billing/engine_waffo_cases.py','quick'),
  ('core','核心依赖','FastAPI、视频处理和数值计算依赖可导入。','script','test_core.py','full'),
  ('imports','模块导入','分析模块与依赖导入冒烟检查。','script','test_import.py','full'),
  ('shot-rhythm','投篮节奏判定','举臂与伸肘时序、低帧率、遮挡和缺帧。','file','tests/rhythm/motion_cases.py','full'),

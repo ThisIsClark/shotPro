@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from ..config import settings
 from .creem_service import creem_service
+from . import waffo_service
 
 FREE_ANALYSES = 3
 WEBHOOK_PATHS = {"/api/v1/payment/webhook", "/api/payment/webhook"}
@@ -18,8 +19,12 @@ MEMBER_PATHS = {
 
 
 def ready():
+    return waffo_service.ready() if settings.waffo_billing_enabled else creem_ready()
+
+
+def creem_ready():
     return bool(
-        settings.engine_creem_billing and settings.engine_session_origin
+        settings.engine_billing_enabled and settings.engine_session_origin
         and creem_service.api_key and creem_service.webhook_secret
         and creem_service.monthly_product_id and creem_service.yearly_product_id
         and creem_service.monthly_product_id != creem_service.yearly_product_id
@@ -128,7 +133,7 @@ def apply_event(db, event):
     if previous:
         owner = previous["owner"]
 
-    if not ready():
+    if not creem_ready():
         raise HTTPException(503, "Billing is temporarily unavailable.")
     mode = obj.get("mode") or subscription.get("mode")
     # Some signed subscription events omit mode. The environment uses its own
