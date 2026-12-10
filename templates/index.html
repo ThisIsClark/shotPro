@@ -1074,9 +1074,11 @@
 
         .footer-links {
             display: flex;
+            flex-wrap: wrap;
             justify-content: center;
-            gap: 30px;
+            gap: 8px 24px;
             margin-bottom: 10px;
+            padding-inline: 16px;
         }
 
         .footer-link {
@@ -1094,95 +1096,6 @@
         .footer-copyright {
             color: rgba(255, 255, 255, 0.5);
             font-size: 0.85rem;
-        }
-
-        /* 法律文档模态框 */
-        .legal-modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.8);
-            z-index: 10000;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .legal-modal.active {
-            display: flex;
-        }
-
-        .legal-modal-content {
-            background: #1a1f3a;
-            border-radius: 20px;
-            max-width: 800px;
-            width: 90%;
-            max-height: 80vh;
-            overflow-y: auto;
-            padding: 30px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-        }
-
-        .legal-modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        .legal-modal-header h2 {
-            font-size: 1.5rem;
-            color: #48dbfb;
-        }
-
-        .legal-modal-close {
-            background: rgba(255, 255, 255, 0.1);
-            border: none;
-            color: #fff;
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            cursor: pointer;
-            font-size: 1.5rem;
-            transition: all 0.3s;
-        }
-
-        .legal-modal-close:hover {
-            background: rgba(255, 107, 107, 0.2);
-        }
-
-        .legal-content {
-            color: rgba(255, 255, 255, 0.85);
-            line-height: 1.8;
-        }
-
-        .legal-content h3 {
-            color: #48dbfb;
-            margin-top: 20px;
-            margin-bottom: 10px;
-            font-size: 1.1rem;
-        }
-
-        .legal-content p {
-            margin-bottom: 15px;
-        }
-
-        .legal-content ul {
-            margin-left: 20px;
-            margin-bottom: 15px;
-        }
-
-        .legal-content li {
-            margin-bottom: 8px;
-        }
-
-        .legal-content a {
-            color: #48dbfb;
         }
 
         /* 发力连贯性检测结果 */
@@ -4349,8 +4262,8 @@
         <footer class="site-footer">
             <div class="footer-links">
                 <a class="footer-link" href="/privacy" data-i18n="footer.privacy">Privacy Policy</a>
-                <span class="footer-link" onclick="showTermsModal()" data-i18n="footer.terms">Terms of Service</span>
-                <a class="footer-link" href="mailto:ThisIsClark@163.com" data-i18n="footer.contact">Contact Us</a>
+                <a class="footer-link" href="/terms" data-i18n="footer.terms">Terms of Service</a>
+                <a class="footer-link" href="mailto:contact@formrefine.ai">contact@formrefine.ai</a>
             </div>
             <div class="footer-copyright">
                 © 2026 FormRefine. All rights reserved.
@@ -8054,91 +7967,6 @@
                 alert(t('export.failed') + ': ' + error.message);
             }
         }
-
-        // 在页面加载后添加模态框
-        document.addEventListener('DOMContentLoaded', function() {
-            const body = document.body;
-
-            // 添加法律文档模态框
-            body.insertAdjacentHTML('beforeend', termsModalHTML);
-        });
-
-        // ===== 隐私政策和服务条款 =====
-        const termsModalHTML = `
-            <div id="termsModal" class="legal-modal">
-                <div class="legal-modal-content">
-                    <div class="legal-modal-header">
-                        <h2>📋 <span data-i18n="footer.terms">Terms of Service</span></h2>
-                        <button class="legal-modal-close" onclick="hideTermsModal()">×</button>
-                    </div>
-                    <div class="legal-content">
-                        <p><strong>Last Updated: May 2026</strong></p>
-
-                        <h3>1. Acceptance of Terms</h3>
-                        <p>By using ShotPro basketball shooting analysis service, you agree to these terms of service. If you do not agree, please do not use our service.</p>
-
-                        <h3>2. Service Description</h3>
-                        <p>ShotPro provides AI-powered basketball shooting form analysis using video processing technology. The service:</p>
-                        <ul>
-                            <li>Analyzes your shooting posture and provides improvement suggestions</li>
-                            <li>Generates key frame images showing different shooting phases</li>
-                            <li>Offers comparison with professional player templates</li>
-                            <li>Provides scoring and detailed feedback</li>
-                        </ul>
-
-                        <h3>3. User Responsibilities</h3>
-                        <p>You agree to:</p>
-                        <ul>
-                            <li>Upload only basketball-related videos for analysis</li>
-                            <li>Not upload inappropriate, offensive, or copyrighted content without permission</li>
-                            <li>Use the service for personal or legitimate basketball training purposes</li>
-                            <li>Not attempt to disrupt or abuse the service</li>
-                        </ul>
-
-                        <h3>4. Intellectual Property</h3>
-                        <p>The analysis results, templates, and technology behind ShotPro are protected by intellectual property rights. You retain ownership of your uploaded videos, but grant us temporary permission to process them.</p>
-
-                        <h3>5. Disclaimer</h3>
-                        <p><strong>Our analysis is for educational and training purposes only.</strong> We do not guarantee specific improvements in basketball performance. The analysis is based on AI estimation and may not be 100% accurate. Always consult with professional coaches for serious training.</p>
-
-                        <h3>6. Service Limitations</h3>
-                        <p>We may limit:</p>
-                        <ul>
-                            <li>Video file size (maximum 10MB)</li>
-                            <li>Video duration (maximum 10 seconds)</li>
-                            <li>Number of analyses per user per day</li>
-                        </ul>
-
-                        <h3>7. Privacy</h3>
-                        <p>Your use of the service is also governed by our Privacy Policy. Uploaded videos are automatically deleted after analysis to protect your privacy.</p>
-
-                        <h3>8. Modifications</h3>
-                        <p>We may modify these terms at any time. Continued use of the service after modifications means you accept the new terms.</p>
-
-                        <h3>9. Termination</h3>
-                        <p>We may terminate or suspend your account for violating these terms. You may also terminate your account at any time.</p>
-
-                        <h3>10. Contact</h3>
-                        <p>For questions about these terms, contact us at: <a href="mailto:ThisIsClark@163.com">ThisIsClark@163.com</a></p>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        function showTermsModal() {
-            document.getElementById('termsModal').classList.add('active');
-        }
-
-        function hideTermsModal() {
-            document.getElementById('termsModal').classList.remove('active');
-        }
-
-        // 点击模态框外部关闭
-        document.addEventListener('click', function(e) {
-            if (e.target.classList.contains('legal-modal')) {
-                e.target.classList.remove('active');
-            }
-        });
     </script>
 <script src="/static/operations-tracking.js?v=20261128-telemetry"></script>
 <script src="/static/quality-survey.js"></script>

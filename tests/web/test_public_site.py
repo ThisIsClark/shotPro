@@ -220,6 +220,14 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('<script', section)
         self.assertEqual(page.canonicals, ['https://formrefine.ai/app'])
 
+    async def test_analyzer_footer_links_to_public_terms_and_support_email(self):
+        response = await self.client.get('/app')
+        self.assertEqual(response.status_code, 200)
+        footer = Page(response.text.split('<footer class="site-footer">', 1)[1].split('</footer>', 1)[0])
+        self.assertEqual(footer.links, ['/privacy', '/terms', 'mailto:contact@formrefine.ai'])
+        self.assertIn('>contact@formrefine.ai</a>', response.text)
+        self.assertNotIn('showTermsModal', response.text)
+
     async def test_internal_links_assets_and_fragments_resolve(self):
         cache = {}
         async def get(path):
@@ -230,6 +238,9 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
             for link in page.links + page.assets:
                 parsed = urlsplit(link)
                 if parsed.scheme or parsed.netloc: continue
+                # GeFeiSites serves the public legal page outside the FastAPI app.
+                if path == '/app' and link == '/terms':
+                    continue
                 target = parsed.path or path
                 response = await get(target + ('?' + parsed.query if parsed.query else ''))
                 self.assertEqual(response.status_code, 200, (path, link))
