@@ -1,5 +1,6 @@
 """ASGI regression checks: no external network, startup tasks, or account writes."""
 import json
+import re
 import struct
 import unittest
 from html_page import Page
@@ -68,6 +69,22 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('/guides', page.links)
         for slug in GUIDES:
             self.assertIn('/guides/' + slug, page.links)
+
+    async def test_coordination_defaults_are_english_and_match_the_translation(self):
+        response = await self.client.get('/app')
+        self.assertEqual(200, response.status_code)
+        keys = {
+            'coordination', 'handFootSync', 'handFootSyncPrinciple',
+            'powerDisconnect', 'powerDisconnectPrinciple', 'detecting',
+        }
+        english = response.text.split("'en-US': {", 1)[1].split("                coordination: {", 1)[0]
+        for key in keys:
+            with self.subTest(key=key):
+                labels = re.findall(rf'data-i18n="results\.{key}">([^<]+)', response.text)
+                self.assertEqual(2 if key == 'detecting' else 1, len(labels))
+                for label in labels:
+                    self.assertNotRegex(label, r'[㐀-鿿]')
+                    self.assertIn(f"{key}: '{label}',", english)
 
     async def test_public_pages_reference_first_party_brand_assets(self):
         asset_root = '/static/brand/'
